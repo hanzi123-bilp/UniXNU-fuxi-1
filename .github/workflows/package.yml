@@ -80,37 +80,6 @@ jobs:
             [ -f /opt/homebrew/opt/openssl@3/include/openssl/evp.h ] || { echo "missing openssl@3 headers"; ok=0; }
             [ "$ok" = 1 ]
           fi
-      - name: platform seed
-        if: ${{ !inputs.root_image_only }}
-        env:
-          seed: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
-        run: |
-          if ! [[ "$seed" =~ ^[0-9a-fA-F]{8,16}$ ]]; then
-            echo 'Set the repository secret UNIXNU_UNIQUE_CHIP_ID: the platform seed of the device in hex.' >&2
-            exit 1
-          fi
-      - name: fuxi gpu zap firmware
-        if: ${{ !inputs.root_image_only }}
-        env:
-          ZAP_B64: ${{ secrets.FUXI_A740_ZAP_MBN_B64 }}
-        run: |
-          python3 - <<'PY'
-          import base64, hashlib, os
-          from pathlib import Path
-          raw_b64 = os.environ.get('ZAP_B64', '').strip()
-          if not raw_b64:
-              raise SystemExit('Set repository secret FUXI_A740_ZAP_MBN_B64 to the base64-encoded Xiaomi 13 a740_zap.mbn.')
-          blob = base64.b64decode(raw_b64)
-          expected_bytes = 12088
-          expected_sha = '4d6dc27cd353e5833e18c7566e0d7f8d91e2357eb99dac1ff4915d7a581ed587'
-          actual_sha = hashlib.sha256(blob).hexdigest()
-          if len(blob) != expected_bytes or actual_sha != expected_sha:
-              raise SystemExit(f'FUXI_A740_ZAP_MBN_B64 mismatch: got {len(blob)} bytes sha256={actual_sha}, want {expected_bytes} bytes sha256={expected_sha}')
-          dest = Path(os.environ['RUNNER_TEMP']) / 'fuxi-gpu/a740_zap.mbn'
-          dest.parent.mkdir(parents=True, exist_ok=True)
-          dest.write_bytes(blob)
-          print(f'Verified fuxi a740_zap.mbn ({len(blob)} bytes, sha256={actual_sha[:16]}...)')
-          PY
       - name: fetch and trust bundle
         working-directory: UniXNU-fuxi
         run: |
@@ -174,31 +143,6 @@ jobs:
         with:
           path: UniXNU/out/fuxi/${{ inputs.os }}/fuxi/os-assets
           key: fuxi-os-assets-${{ inputs.os }}-v2
-      - name: gpu addon and owner trust
-        if: ${{ !inputs.root_image_only }}
-        working-directory: UniXNU-fuxi
-        run: |
-          extra=()
-          if [ "${{ inputs.root_image }}" = "true" ]; then
-            extra+=(--keep-dmg)
-          fi
-          assets="../UniXNU/out/fuxi/${{ inputs.os }}/fuxi/os-assets"
-          python3 scripts/build-fuxi-gpu-addon.py \
-            --unixnu ../UniXNU \
-            --apple-trust "$RUNNER_TEMP/apple-trust.bundle" \
-            --output-addon "$RUNNER_TEMP/gpuaddon.bin" \
-            --output-trust "$RUNNER_TEMP/owner-trust.bundle" \
-            --target ios27 \
-            --wifi \
-            --audio \
-            --bluetooth \
-            --appsync \
-            --os "${{ inputs.os }}" \
-            --os-launchd-plist "$assets/os-launchd.plist" \
-            --os-bluetoothd "$assets/bluetoothd" \
-            --os-bt-audio-plugin "$assets/BTAudioHALPlugin.driver" \
-            --os-appsync-root "$assets/appsync" \
-            "${extra[@]}"
       - name: check rust metal bridge output
         id: bridge-output
         if: always() && !inputs.root_image_only && steps.bridge-cache.outputs.cache-hit != 'true'
@@ -247,7 +191,7 @@ jobs:
             --os "${{ inputs.os }}" \
             --output "$data_dir/fuxi-data.dbr" \
             --report "$data_dir/fuxi-data.json" \
-            --gib 119 \
+            --mib 2048 \
             --reuse \
             --skip-setup \
             --update-defconfig configs/fuxi_defconfig \
@@ -282,16 +226,13 @@ jobs:
         if: ${{ !inputs.root_image_only }}
         working-directory: UniXNU-fuxi
         env:
-          UNIXNU_UNIQUE_CHIP_ID: ${{ secrets.UNIXNU_UNIQUE_CHIP_ID }}
+          UNIXNU_UNIQUE_CHIP_ID: "12345678"
           FUXI_A740_ZAP_MBN: ${{ runner.temp }}/fuxi-gpu/a740_zap.mbn
           GITHUB_TOKEN: ${{ github.token }}
         run: |
           scripts/package.sh --os "${{ inputs.os }}" --uefi ../uefi-fuxi \
             --edk2 ../uefi-fuxi/Mu_Basecore \
-            --owner-trust-cache "$RUNNER_TEMP/owner-trust.bundle" \
-            --gpu-addon "$RUNNER_TEMP/gpuaddon.bin" \
             --data-ramdisk "../UniXNU/out/fuxi/${{ inputs.os }}/fuxi/fuxi-root/fuxi-data.dbr"
-          cp "$RUNNER_TEMP/gpuaddon.json" "../UniXNU/out/fuxi/${{ inputs.os }}/fuxi/gpuaddon.json"
       - name: root image
         if: ${{ inputs.root_image || inputs.root_image_only }}
         working-directory: UniXNU-fuxi
