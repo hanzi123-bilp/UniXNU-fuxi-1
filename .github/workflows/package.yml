@@ -80,6 +80,21 @@ jobs:
             [ -f /opt/homebrew/opt/openssl@3/include/openssl/evp.h ] || { echo "missing openssl@3 headers"; ok=0; }
             [ "$ok" = 1 ]
           fi
+      - name: platform seed
+        if: ${{ !inputs.root_image_only }}
+        env:
+          seed: "12345678"
+        run: |
+          if ! [[ "$seed" =~ ^[0-9a-fA-F]{8,16}$ ]]; then
+            echo 'invalid seed' >&2
+            exit 1
+          fi
+      - name: fuxi gpu zap firmware
+        if: ${{ !inputs.root_image_only }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/fuxi-gpu"
+          cp firmware/a740_zap.mbn "$RUNNER_TEMP/fuxi-gpu/a740_zap.mbn"
+          echo "$(shasum -a 256 "$RUNNER_TEMP/fuxi-gpu/a740_zap.mbn" | cut -d' ' -f1)  firmware/a740_zap.mbn" | shasum -a 256 -c -
       - name: fetch and trust bundle
         working-directory: UniXNU-fuxi
         run: |
@@ -143,6 +158,31 @@ jobs:
         with:
           path: UniXNU/out/fuxi/${{ inputs.os }}/fuxi/os-assets
           key: fuxi-os-assets-${{ inputs.os }}-v2
+      - name: gpu addon and owner trust
+        if: ${{ !inputs.root_image_only }}
+        working-directory: UniXNU-fuxi
+        run: |
+          extra=()
+          if [ "${{ inputs.root_image }}" = "true" ]; then
+            extra+=(--keep-dmg)
+          fi
+          assets="../UniXNU/out/fuxi/${{ inputs.os }}/fuxi/os-assets"
+          python3 scripts/build-fuxi-gpu-addon.py \
+            --unixnu ../UniXNU \
+            --apple-trust "$RUNNER_TEMP/apple-trust.bundle" \
+            --output-addon "$RUNNER_TEMP/gpuaddon.bin" \
+            --output-trust "$RUNNER_TEMP/owner-trust.bundle" \
+            --target ios27 \
+            --wifi \
+            --audio \
+            --bluetooth \
+            --appsync \
+            --os "${{ inputs.os }}" \
+            --os-launchd-plist "$assets/os-launchd.plist" \
+            --os-bluetoothd "$assets/bluetoothd" \
+            --os-bt-audio-plugin "$assets/BTAudioHALPlugin.driver" \
+            --os-appsync-root "$assets/appsync" \
+            "${extra[@]}"
       - name: check rust metal bridge output
         id: bridge-output
         if: always() && !inputs.root_image_only && steps.bridge-cache.outputs.cache-hit != 'true'
@@ -232,7 +272,10 @@ jobs:
         run: |
           scripts/package.sh --os "${{ inputs.os }}" --uefi ../uefi-fuxi \
             --edk2 ../uefi-fuxi/Mu_Basecore \
+            --owner-trust-cache "$RUNNER_TEMP/owner-trust.bundle" \
+            --gpu-addon "$RUNNER_TEMP/gpuaddon.bin" \
             --data-ramdisk "../UniXNU/out/fuxi/${{ inputs.os }}/fuxi/fuxi-root/fuxi-data.dbr"
+          cp "$RUNNER_TEMP/gpuaddon.json" "../UniXNU/out/fuxi/${{ inputs.os }}/fuxi/gpuaddon.json"
       - name: root image
         if: ${{ inputs.root_image || inputs.root_image_only }}
         working-directory: UniXNU-fuxi
