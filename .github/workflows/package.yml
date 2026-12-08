@@ -91,10 +91,12 @@ jobs:
           fi
       - name: fuxi gpu zap firmware
         if: ${{ !inputs.root_image_only }}
+        working-directory: UniXNU-fuxi
         run: |
           mkdir -p "$RUNNER_TEMP/fuxi-gpu"
           cp firmware/a740_zap.mbn "$RUNNER_TEMP/fuxi-gpu/a740_zap.mbn"
-          echo "$(shasum -a 256 "$RUNNER_TEMP/fuxi-gpu/a740_zap.mbn" | cut -d' ' -f1)  firmware/a740_zap.mbn" | shasum -a 256 -c -
+          actual=$(shasum -a 256 "$RUNNER_TEMP/fuxi-gpu/a740_zap.mbn" | cut -d' ' -f1)
+          test "$actual" = 4d6dc27cd353e5833e18c7566e0d7f8d91e2357eb99dac1ff4915d7a581ed587
       - name: fetch and trust bundle
         working-directory: UniXNU-fuxi
         run: |
