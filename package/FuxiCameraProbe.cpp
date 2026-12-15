@@ -9,6 +9,7 @@
 extern kmod_info_t g_kernel_kmod_info;
 extern "C" void fuxi_camera_service_static_init(void) __asm__("__GLOBAL__sub_I_FuxiCameraService.cpp");
 extern "C" void fuxi_camera_service_start(void);
+extern "C" int native_camera_probe(void);  // FuxiCameraRearProbe.cpp: rear camera bring-up (boot-arg fuxi-camera=<stage>)
 extern "C" { extern volatile int32_t native_camera_service[4]; }
 
 extern "C" void fuxi_camera_probe(void) {
@@ -31,4 +32,5 @@ extern "C" void fuxi_camera_probe(void) {
         return;
     }
     fuxi_camera_service_start();
+    (void)native_camera_probe();
 }

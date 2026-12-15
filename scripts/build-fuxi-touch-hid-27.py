@@ -349,6 +349,7 @@ def main():
          '--globalize-symbol=__GLOBAL__sub_I_ShengAudioService.cpp', OUT / 'ShengAudioService.o', OUT / 'ShengAudioService.late.o'])
     compile_from_record(cxx_rec, pkg / 'FuxiCameraProbe.cpp', OUT / 'FuxiCameraProbe.o', extra=adsp_inc, is_cpp=True)
     compile_from_record(cxx_rec, pkg / 'FuxiCameraService.cpp', OUT / 'FuxiCameraService.o', extra=adsp_inc, is_cpp=True)
+    compile_from_record(cxx_rec, pkg / 'FuxiCameraRearProbe.cpp', OUT / 'FuxiCameraRearProbe.o', extra=adsp_inc, is_cpp=True)
     run([llvm / 'llvm-objcopy', '--remove-section=__DATA,__mod_init_func',
          '--globalize-symbol=__GLOBAL__sub_I_FuxiCameraService.cpp', OUT / 'FuxiCameraService.o', OUT / 'FuxiCameraService.late.o'])
     compile_from_record(bsd_rec, pkg / 'AdspFirmware.c', OUT / 'AdspFirmware.o', extra=adsp_inc, is_cpp=False)
@@ -360,6 +361,7 @@ def main():
         OUT / 'ShengAudioService.late.o',
         OUT / 'FuxiCameraProbe.o',
         OUT / 'FuxiCameraService.late.o',
+        OUT / 'FuxiCameraRearProbe.o',
         OUT / 'AdspFirmware.o',
     ]
     for src in (

@@ -210,6 +210,10 @@ kernel_args = [
   "cpufreq-boost=1",
   "bluetooth=1",
   "appsync=1",
+  # Rear camera bring-up probe (package/FuxiCameraRearProbe.cpp, IMX800 on cam-sensor0). fuxi-camera=<stage>
+  # runs stages 1..<stage>; the probe itself allows the writes from stage 5, votes the camera rails "auto",
+  # and leaves its four rows on the panic screen. Test-only: remove once the probe result has been read.
+  "fuxi-camera=10",
 ]
 root_policies = "{tree}/build/sheng-source-storage/root-policies.bin"
 
